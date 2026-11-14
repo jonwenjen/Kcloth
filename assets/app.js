@@ -24,6 +24,7 @@
     return: ['建議退換', 'verdict-return'],
   };
   const STATUS = { live: '進行中', upcoming: '即將開始', expected: '預估檔期', ended: '已結束' };
+  const ORDER_STATUS = { ordered: '已下單', shipped: '已出貨', received: '已收到', returned: '已退貨', cancelled: '已取消（已退款）' };
   const LS_KEY = 'kcloth.list.v1';
   const THICK = { '얇음': '薄', '약간|얇음': '略薄', '보통': '適中', '약간|두꺼움': '略厚', '두꺼움': '厚' };
 
@@ -498,7 +499,7 @@
     const html = os.map((o) => {
       const sum = (o.items || []).reduce((a, x) => a + (x.twd || 0), 0);
       return `<div class="card pad" style="margin-bottom:12px"><div style="display:flex;justify-content:space-between;align-items:baseline"><b>${esc(o.date)}${o.time ? ' ' + esc(o.time) : ''}</b><span class="small muted">${(o.items || []).length} 件・${twd(sum)}</span></div>
-        ${(o.items || []).map((x) => { const v = VERDICT[x.audit?.verdict]; return `<div class="order-item"><div><div class="t">${esc(x.brand)} ${esc(x.name)}</div><div class="m">${esc(x.color || '')}｜${esc(x.size)}｜${twd(x.twd)}｜${esc(CAT_LABEL[x.cat] || x.cat)}${x.fabric ? '｜' + esc(x.fabric) : ''}${x.status && x.status !== 'ordered' ? '｜' + esc(x.status) : ''}</div></div>
+        ${(o.items || []).map((x) => { const v = VERDICT[x.audit?.verdict]; return `<div class="order-item"><div><div class="t">${esc(x.brand)} ${esc(x.name)}</div><div class="m">${esc(x.color || '')}｜${esc(x.size)}｜${twd(x.twd)}｜${esc(CAT_LABEL[x.cat] || x.cat)}${x.fabric ? '｜' + esc(x.fabric) : ''}${x.status && x.status !== 'ordered' ? '｜' + esc(ORDER_STATUS[x.status] || x.status) + (x.shipped ? ' ' + esc(x.shipped.slice(5)) : '') : ''}${x.note_status ? '<br>' + esc(x.note_status) : ''}</div></div>
           ${v ? `<span class="tag ${v[1]}">${v[0]}</span>` : '<span></span>'}
           ${x.audit?.note ? `<div class="note">${esc(x.audit.note)}${x.audit.checked ? ` <span class="muted">（${esc(x.audit.checked)}）</span>` : ''}</div>` : ''}</div>`; }).join('')}
       </div>`;

@@ -18,7 +18,7 @@
  */
 (() => {
   const KC = (window.KC = window.KC || {});
-  KC.version = '2026-10-25.4';
+  KC.version = '2026-11-15.1';
 
   const MEASURE = {
     '총장': 'length', '어깨너비': 'shoulder', '가슴단면': 'chest', '소매길이': 'sleeve',
@@ -387,4 +387,79 @@
   };
 
   KC.globalPrices = async (nos) => Promise.all(nos.map((no) => KC.globalPrice(no).catch((e) => ({ goodsNo: no, error: String(e) }))));
+
+  // ---------------------------------------------------------------- 2026-11 新增：背景工作＋可重現的原始資料匯出
+  // javascript_tool 每次最多 45 秒，所以大量抓取一律丟到背景：
+  //   KC.job('scan', () => KC.pipeline(cands))   立即回傳；之後讀 KC.jobs.scan.done / total / status
+  //   KC.exportTrim()                            → draft_items.py 讀的精簡陣列格式（data/raw/YYYY-MM.json）
+  // 上月這兩段是臨時貼的程式碼（window.QUEUE、exportTrim），沒有進 repo，無法重現；本月起固定在這裡。
+  KC.jobs = KC.jobs || {};
+  KC.raw = KC.raw || {};
+  KC.job = (name, fn) => {
+    const J = (KC.jobs[name] = { status: 'running', started: Date.now(), done: 0, total: 0, errors: [] });
+    Promise.resolve().then(() => fn(J)).then((o) => { J.out = o; J.status = 'done'; J.sec = Math.round((Date.now() - J.started) / 1000); })
+      .catch((e) => { J.status = 'error'; J.error = String(e); });
+    return name;
+  };
+  KC.status = () => Object.fromEntries(Object.entries(KC.jobs).map(([k, J]) => [k, { status: J.status, done: J.done, total: J.total, errors: J.errors.length, sec: J.sec ?? Math.round((Date.now() - J.started) / 1000), krBlocks: KC.krBlocks || 0 }]));
+
+  // 只抓尺寸表＋基本資料（2 次請求、不碰評論 API），先用規則範圍過濾候選池
+  KC.chartOnly = async (no) => {
+    const [g, size] = await Promise.all([
+      getJSON(`https://goods-detail.musinsa.com/api2/goods/${no}`),
+      getJSON(`https://goods-detail.musinsa.com/api2/goods/${no}/actual-size`).catch(() => null),
+    ]);
+    const chart = {};
+    for (const sz of size?.data?.sizes || []) {
+      const row = {};
+      for (const it of sz.items || []) { const k = MEASURE[it.name] || it.name; if (it.value) row[k] = it.value; }
+      chart[sz.name] = row;
+    }
+    const d = g.data;
+    return { no, name: d.goodsNm, en: d.goodsNmEng, brand: d.brandInfo?.brandName, oos: !!d.isOutOfStock, chart };
+  };
+
+  // 品名旗標（draft_items.py 讀 raglan／slim／tapered／2way）
+  const nameFlags = (txt, cat) => {
+    const n = low(txt); const f = [];
+    if (/래글런|라글란|raglan/.test(n)) f.push('raglan');
+    if (cat === 'pants' && /슬림|스키니|slim|skinny/.test(n)) f.push('slim');
+    if (cat === 'pants' && /테이퍼드|tapered/.test(n)) f.push('tapered');
+    if (/투웨이|2way|2-way|two-way|two way|양방향|쓰리웨이/.test(n)) f.push('2way');
+    return f;
+  };
+
+  // cands: [{no, cat, slot?, src?}]；opts.size=true 抓 30 頁評論（估尺寸），否則 10 頁（排雷）。結果累積在 KC.raw[no]
+  KC.pipeline = async (cands, opts = {}, J = { done: 0, total: 0, errors: [] }) => {
+    J.total = cands.length;
+    const onGlobal = location.hostname.endsWith('global.musinsa.com');
+    for (const c of cands) {
+      try {
+        const a = await KC.item(c.no, { cat: c.cat, size: !!opts.size });
+        const gp = onGlobal ? await KC.globalPrice(c.no).catch(() => null) : null;
+        KC.raw[c.no] = { c, a, gp };
+      } catch (e) { J.errors.push([c.no, String(e)]); }
+      J.done++;
+    }
+    return Object.keys(KC.raw).length;
+  };
+  KC.scan = (name, cands, opts = {}) => KC.job(name, (J) => KC.pipeline(cands, opts, J));
+
+  // draft_items.py expand() 的陣列格式；nos 省略時匯出全部
+  KC.exportTrim = (nos) => {
+    const out = {};
+    for (const no of nos || Object.keys(KC.raw)) {
+      const R = KC.raw[no]; if (!R) continue;
+      const { c, a, gp } = R; const rv = a.reviews; const m = a.material || {};
+      const chart = {};
+      for (const [k, v] of Object.entries(a.chart)) { const row = {}; for (const kk of ['shoulder', 'chest', 'length', 'hem', 'rise', 'thigh', 'waist']) if (v[kk]) row[kk] = v[kk]; if (Object.keys(row).length) chart[k] = row; }
+      const s = [rv.source.includes('(ko)') ? 'ko' : 'en', rv.fetched, rv.body.n, rv.body.dist, rv.body.tendency, rv.all.dist,
+        rv.neg.pct, rv.neg.body_pct, rv.neg.by, rv.clingy.pct, rv.thin.pct, nameFlags(`${a.name} ${a.nameEn}`, c.cat), []];
+      const g = gp && gp.available && gp.twd ? [gp.twd, gp.twdNormal] : null;
+      out[no] = [c.cat, c.slot || null, c.src || null, a.brandId, a.brand, a.name, a.img ? a.img.replace('https://image.msscdn.net', '') : null,
+        a.krw.final, a.krw.normal, a.rating.score, a.rating.count, { t: m['두께'] || null, s: m['신축성'] || null, b: m['비침'] || null },
+        (a.essentials.fabric || '').slice(0, 90), (a.essentials.origin || '').slice(0, 30), /드라이/.test(a.essentials.care || '') ? 1 : 0, chart, s, g];
+    }
+    return out;
+  };
 })();

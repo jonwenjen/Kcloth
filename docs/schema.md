@@ -103,6 +103,7 @@
                    "fabric": null, "status": "ordered",
                    "audit": { "verdict": "keep", "note": "…", "checked": "名稱判斷｜已核對尺寸表" } } ] } ] }
 ```
+`status`：ordered（已下單）／shipped（已出貨，附 `shipped` 日期）／received／returned／cancelled；`note_status` 寫狀態或選項變更的說明（例：出貨通知顯示尺寸已改）。
 不寫訂單編號、收件人、地址、電話。
 
 # `data/wishlist.json`

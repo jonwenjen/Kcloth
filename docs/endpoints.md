@@ -20,6 +20,14 @@
   校正：MUSINSA STANDARD 重磅長袖 T（1864004）韓文 600 則負評 0.8%、英文 422 則 0.7%，結果一致。
 - 結構化搜尋用 `KC.list`（`api.musinsa.com/api2/dp/v1/plp/goods`），直接拿到品名、價格、評論數，比解析搜尋頁 HTML 好用。
 
+## 2026-11 新增的抓取器函式
+
+- `KC.chartOnly(no)`：商品資料＋實測尺寸，不抓評論（預篩用，450 件約 25 秒、3 併發沒被擋）。
+- `KC.job(name, fn)`／`KC.scan(name, cands, opts)`：背景執行，`KC.status()` 看進度；結果累積在 `KC.raw[no] = {c, a, gp}`。
+- `KC.exportTrim(nos)`：輸出 draft_items.py 讀的精簡陣列。內建瀏覽器無法直接寫檔到雲端工作區，只能經由 javascript_tool 的回傳值轉錄；一次回傳約 30 件（~20KB）。
+- Global 台灣站上架狀態會變：DIMITRI BLACK 7108771 上月 not-in-country，本月已可買（NT$1,643）——每月都要重抓 `KC.globalPrice`。
+- 韓國站冬季무진장活動頁 `https://www.musinsa.com/campaign/mujinjangsale/mujinjangIndex` 在活動開跑前會導向上一檔的結束頁（例：finish26Summer）。
+
 ## 韓國站 API（`www` 或 `global` 分頁皆可）
 
 | 用途 | 端點 | 備註 |

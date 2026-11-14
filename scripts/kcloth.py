@@ -23,6 +23,7 @@ CACHE = ROOT / ".cache"
 TOPS = {"tee", "knit", "shirt"}
 CATS = {"tee", "knit", "shirt", "outer", "pants"}
 SCORE_AXES = ["material", "fit", "make", "care", "function"]
+ORDER_STATUS = {"ordered", "shipped", "received", "returned", "cancelled"}
 
 
 def load(path):
@@ -364,6 +365,10 @@ def check_orders(R, rep):
                 rep.err(where, f"cat 必須是 {sorted(CATS)}")
             if it.get("slot") and it["slot"] not in slots:
                 rep.err(where, f"slot {it['slot']} 不存在")
+            if it.get("status") not in ORDER_STATUS:
+                rep.err(where, f"status 必須是 {sorted(ORDER_STATUS)}")
+            if (it.get("audit") or {}).get("verdict") not in ("keep", "tip", "watch", "return", None):
+                rep.err(where, "audit.verdict 必須是 keep/tip/watch/return")
 
 
 def check_wishlist(rep):

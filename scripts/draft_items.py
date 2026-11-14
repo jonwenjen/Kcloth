@@ -46,6 +46,7 @@ SLOT_TEMPS = {
     "structured-knit": [12, 22], "zip-jacket": [14, 22], "short-jacket": [15, 24], "tailored-jacket": [14, 26],
     "winter-coat": [6, 16], "tuck-slacks": [12, 30], "denim": [10, 28], "chino": [14, 30],
 }
+L_LABELS = {"L", "100", "2", "L(100)", "L(50)", "2(L)"}
 LAB = {"shoulder": "肩", "chest": "胸", "length": "衣長", "rise": "前襠", "thigh": "大腿", "hem": "褲腳", "waist": "腰"}
 
 
@@ -105,23 +106,32 @@ def role_of(slot, cat):
 
 def fabric_score(p):
     f = (p.get("fabric") or "").lower()
+    # 2026-11：只看表布（겉감 / shell）。上月把「배색（配色布）모 50%」算成羊毛 50%，讓聚酯西裝外套材質分虛高
+    m_shell = re.search(r"(?:겉감|shell|outer)\s*[:：]?\s*(.*?)(?=(?:안감|배색|주머니감|충전재|바인딩감|lining|\[|$))", f)
+    if m_shell and m_shell.group(1).strip():
+        f = m_shell.group(1)
     name = p["name"].lower()
     mat = p.get("mat") or {}
     def pc(*keys):
+        # 先找「成分 數字%」（韓國站慣用）；找不到才用「數字% 成分」。
+        # 2026-11 修正：舊版兩種一起取最大值，「버진 울 80% 캐시미어 20%」被算成喀什米爾 80%。
         best = 0
         for k in keys:
             for m in re.finditer(k + r"[^\d%]{0,12}(\d{1,3})\s*%", f):
                 best = max(best, int(m.group(1)))
-            for m in re.finditer(r"(\d{1,3})\s*%?\s*" + k, f):
+        if best:
+            return best
+        for k in keys:
+            for m in re.finditer(r"(\d{1,3})\s*%?\s*" + k + r"(?![^\d%]{0,12}\d{1,3}\s*%)", f):
                 best = max(best, int(m.group(1)))
         return best
     notes = []
     s = 3.0
-    cash, wool = pc("캐시미어", "cashmere"), pc("울", "모", "wool", "메리노", "merino")
+    cash, wool = pc("캐시미어", "cashmere"), pc("(?<![가-힣])울", "(?<![가-힣])모(?=\\s*\\d)", "wool", "메리노", "merino")
     cot, lin = pc("면", "코튼", "cotton"), pc("린넨", "마", "linen")
     poly, acr = pc("폴리에스터", "폴리", "polyester", "poly"), pc("아크릴", "acryl")
     ray, nyl = pc("레이온", "rayon", "비스코스", "viscose", "모달", "modal"), pc("나일론", "nylon")
-    pu = "폴리우레탄 100" in f or re.search(r"\bpu\b", f) or "비건" in name or "faux" in name
+    pu = "폴리우레탄 100" in f or re.search(r"\bpu\b|인조가죽|합성가죽|합성피혁|인조 가죽|faux|vegan", f) or "비건" in name or "faux" in name or "신세틱" in name
     if cash >= 10:
         s = 4.5 + (0.5 if cash >= 50 else 0); notes.append(f"喀什米爾 {cash}%")
     elif wool >= 50:
@@ -142,7 +152,7 @@ def fabric_score(p):
         s = 3.5; notes.append(f"尼龍 {nyl}%（機能）")
     elif pu:
         s = 2.5; notes.append("合成皮")
-    elif "가죽" in f or "leather" in f or "cowhide" in f:
+    elif ("가죽" in f or "leather" in f or "cowhide" in f) and not pu:
         s = 4.5; notes.append("真皮")
     else:
         notes.append("成分見商品頁")
@@ -217,7 +227,13 @@ def fit_text(pick, chart, fit_notes, best):
 
 def norm_size_label(s):
     m = re.match(r"^\s*(\d)\s*\((XS|S|M|L|XL|XXL|2XL)\)", s)
-    return m.group(2) if m else s.split("(")[0].strip()
+    if m:
+        return m.group(2)
+    # 「BLACK - M」「M - 스탠다드 타이 Black」這類含顏色／組合的選項名 → 取出尺寸
+    m = re.search(r"(?<![A-Z])(XS|S|M|L|XL|XXL|2XL|3XL)(?![A-Z])", s.upper())
+    if m and not re.fullmatch(r"\s*\d+\s*", s):
+        return m.group(1)
+    return s.split("(")[0].strip()
 
 
 def draft(raw, fx):
@@ -272,6 +288,23 @@ def draft(raw, fx):
             why = f"依尺寸表選 {chart_pick}（同身形評論 {bn} 則，樣本少）"
         else:
             why = f"沒有尺寸表，依同身形評論最多人選的 {top_b}（{bdist.get(top_b, 0)}/{bn}）" if top_b else "沒有尺寸表也沒有同身形評論，請看商品頁尺寸"
+        # 2026-11：Robin 規則「上衣尺寸全面以 L（100）為基準」。尺寸表挑到非 L 時：
+        #   L 的偏差和原尺寸差不多（≤ 原偏差＋0.5cm，且 ≤ 2.5cm）→ 改回 L；否則保留原尺寸（例：Oversize 品牌 M 已完全在規則內），
+        #   並把 L 超出幾 cm 寫進 fit_note（不再只留 WARN）
+        size_note = ""
+        review_switched = why.startswith("尺寸表最接近的是")   # 同身形多數已改選別的尺寸：尊重評論，不再拉回 L
+        agree = bool(top_b and bn >= 8 and norm_size_label(top_b).upper() == norm_size_label(pick).upper() and bdist[top_b] / bn >= 0.5)
+        if cat != "pants" and best and not review_switched and not agree and norm_size_label(pick).upper() not in L_LABELS:
+            Lc = next((c for k2, c in (p.get("_cands") or {}).items() if norm_size_label(k2).upper() in L_LABELS), None)
+            if Lc and Lc[3] <= 2.5 and Lc[3] <= best[3] + 0.5:
+                size_note = f"尺寸表最接近的是 {pick}，但 L 基準的 {Lc[1]} 也在規則內（偏差 {Lc[3]}cm），依規則選 {Lc[1]}"
+                best = Lc; pick = Lc[1]
+                chart = {k: v for k, v in Lc[2].items() if k in ("shoulder", "chest", "length", "hem", "rise", "thigh", "waist")}
+                why = size_note + (f"；同身形最多人選 {top_b}（{bdist[top_b]}/{bn}）" if top_b else "")
+            elif Lc:
+                size_note = f"版型{'偏大' if any('多' in x for x in Lc[5]) else '偏小'}：L（{Lc[1]}）" + "、".join(Lc[5]) + f"，所以選 {pick}（不是因為腰圍）"
+            else:
+                size_note = f"這款沒有 L 對應尺寸，依尺寸表選 {pick}"
         tend_raw = body.get("tendency") or {}
         tend = "偏大" if tend_raw.get("big", 0) > max(1, tend_raw.get("small", 0)) else ("偏小" if tend_raw.get("small", 0) > max(1, tend_raw.get("big", 0)) else "正常")
 
@@ -350,7 +383,7 @@ def draft(raw, fx):
             "urls": {"global": f"https://global.musinsa.com/tw/products/{no}", "kr": f"https://www.musinsa.com/products/{no}", "reviews": f"https://www.musinsa.com/review/goods/{no}"},
             "price": price, "budget_reason": None,
             "fabric": (p.get("fabric") or "見商品頁")[:90], "origin": (p.get("origin") or "")[:30], "care": care_txt[:80],
-            "fit": {**fit, "note": "；".join(fit_notes)},
+            "fit": {**fit, "note": "；".join(fit_notes + ([size_note] if size_note else []))},
             "size": {"pick": pick, "chart": chart, "chart_pick": chart_pick, "chart_why": chart_why,
                      "reviews_body": {"n": bn, "dist": dict(list(bdist.items())[:6]), "tendency": tend, "note": ""},
                      "reviews_all": {"n": sr.get("fetched"), "dist": dict(sorted((sr.get("allDist") or {}).items(), key=lambda kv: -kv[1])[:6])},
