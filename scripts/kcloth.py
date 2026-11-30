@@ -6,6 +6,8 @@
   python3 scripts/kcloth.py build 2026-11      檢查通過後寫出 data/latest.json 與 data/months/index.json
   python3 scripts/kcloth.py wardrobe           依購買紀錄＋清單列出膠囊衣櫥各格的缺口
   python3 scripts/kcloth.py check              檢查 orders.json、wishlist.json、latest.json
+  python3 scripts/kcloth.py refresh 2026-11 data/raw/2026-11-refresh-1130.json
+                                               複查模式：把 KC.refresh 的價格／庫存套進月報，缺貨移到 excluded
 
 錯誤（ERROR）會讓 build 失敗；警告（WARN）會列出但不擋，必須在月報裡說明理由。
 """
@@ -189,6 +191,8 @@ def alerts_for(it, R):
     chart = size.get("chart") or {}
     if fit.get("shoulder_type") == "raglan":
         add(bans["raglan"], "raglan", "連肩袖：肩線沒有支撐，會貼合 44cm 窄肩")
+    elif fit.get("shoulder_type") == "unknown":
+        add(1, "shoulder_unknown", "尺寸表沒有肩寬、照片也還沒確認肩線（若是連肩袖會升為警告）")
     if cat in TOPS:
         hc = R["fit"].get("hem_cinch")
         gap = round(chart["chest"] - chart["hem"], 1) if chart.get("hem") and chart.get("chest") else None
@@ -449,6 +453,55 @@ def cmd_wardrobe():
         print("未分類已購：", "、".join(other))
 
 
+def cmd_refresh(m, raw_path):
+    """複查模式：套用瀏覽器 KC.refresh 的輸出（價格、Global 上架、缺貨），不改評分與評語。"""
+    path = month_path(m)
+    month, raw = load(path), load(pathlib.Path(raw_path))
+    rows = raw["items"]
+    if raw.get("_fx"):
+        month["fx"] = raw["_fx"]
+    day = (raw.get("_fx") or {}).get("date") or date.today().isoformat()
+    changes, keep, gone = [], [], []
+    for it in month["items"]:
+        r = rows.get(str(it.get("goodsNo")))
+        if not r:
+            keep.append(it); continue
+        krw, krw_n, oos, twd, twd_n, gst = r
+        pr = it.setdefault("price", {})
+        old = pr.get("twd") or pr.get("krw_twd")
+        old_ga = pr.get("global_available") is not False
+        if oos and gst != "SALE":
+            gone.append(it)
+            month.setdefault("excluded", []).append({
+                "goodsNo": it["goodsNo"], "brand": it["brand"], "name": it["name"], "cat": it["cat"],
+                "url": (it.get("urls") or {}).get("global") or (it.get("urls") or {}).get("kr"),
+                "reasons": [f"{day} 複查：韓國站缺貨、Global 台灣站{'已售完' if gst == 'SOLD_OUT' else '不販售'}（原列 {it['id']}）"]})
+            continue
+        if krw:
+            pr["krw"], pr["krw_normal"] = krw, krw_n
+        pr["global_available"] = gst == "SALE"
+        if gst == "SALE":
+            pr["twd"], pr["twd_normal"] = twd, twd_n
+        else:
+            pr.pop("twd", None); pr.pop("twd_normal", None)
+        new = pr.get("twd") or (round(krw * month["fx"]["twd_per_krw"]) if krw else None)
+        if (old and new and abs(new - old) / old >= 0.03) or old_ga != (gst == "SALE"):
+            changes.append({"id": it["id"], "name": f"{it['brand']} {it['name']}", "from": old, "to": new,
+                            "global": gst})
+        keep.append(it)
+    month["items"] = keep
+    gone_ids = {g["id"] for g in gone}
+    # 移除衣櫥缺口與穿搭裡指向已缺貨單品的引用
+    for g in (month.get("wardrobe") or {}).get("gaps", []):
+        g["suggest"] = [x for x in g.get("suggest", []) if x not in gone_ids]
+    month["refresh"] = {"date": day, "changes": changes, "removed": sorted(gone_ids)}
+    dump(path, month)
+    print(f"價格變動 ≥3% 或上架狀態改變：{len(changes)} 件；缺貨移除：{len(gone)} 件 {sorted(gone_ids)}")
+    for c in changes:
+        print(f"  {c['id']} {c['name'][:36]}: {c['from']} → {c['to']} ({c['global']})")
+    return gone_ids
+
+
 def main(argv):
     if len(argv) < 2:
         print(__doc__)
@@ -465,6 +518,11 @@ def main(argv):
         return 0 if cmd_check() else 1
     if cmd == "wardrobe":
         cmd_wardrobe()
+        return 0
+    if cmd == "refresh":
+        if len(argv) < 4:
+            sys.exit("用法：kcloth.py refresh YYYY-MM data/raw/<refresh>.json")
+        cmd_refresh(argv[2], argv[3])
         return 0
     print(__doc__)
     return 1

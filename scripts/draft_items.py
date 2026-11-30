@@ -317,8 +317,11 @@ def draft(raw, fx):
             f_s = min(f_s, 3.5 if mxd <= 6 else 3)
         fit = {"shoulder_type": "drop-structured" if cat != "pants" else None, "hem": None, "zip": None, "two_way_zip": None, "leg": None, "tuck": None}
         fit_notes = []
-        if "raglan" in flags or (cat in ("tee", "knit", "outer") and best and "shoulder" not in best[2] and "chest" in best[2]):
-            fit["shoulder_type"] = "raglan"; f_s -= 1; fit_notes.append("連肩袖（尺寸表沒有肩寬或品名標示）")
+        if "raglan" in flags:
+            fit["shoulder_type"] = "raglan"; f_s -= 1; fit_notes.append("連肩袖（品名標示）")
+        elif cat in ("tee", "knit", "outer") and best and "shoulder" not in best[2] and "chest" in best[2]:
+            # 2026-11-30：沒有肩寬欄位≠連肩袖（開襟衫、風衣常不量肩）。標 unknown＋注意級提醒，Claude 看商品照片後改成 raglan 或 drop-structured
+            fit["shoulder_type"] = "unknown"; f_s -= 0.5; fit_notes.append("尺寸表沒有肩寬，肩線待看商品照片確認")
         if cat in ("tee", "knit", "shirt") and best and best[2].get("hem") and best[2].get("chest"):
             gap = best[2]["chest"] - best[2]["hem"]
             fit["hem"] = "ribbed" if gap > 6 else "open"

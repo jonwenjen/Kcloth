@@ -445,6 +445,25 @@
   };
   KC.scan = (name, cands, opts = {}) => KC.job(name, (J) => KC.pipeline(cands, opts, J));
 
+  // 2026-11-30 新增：價格／庫存複查（複查模式、月中重跑用）。每件 2 次請求、不碰評論 API。
+  //   KC.job('refresh', (J) => KC.refresh(nos, J))  →  之後讀 KC.jobs.refresh.out
+  //   輸出 {no: [krwFinal, krwNormal, oos(0/1), twd|null, twdNormal|null, globalStatus]}，kcloth.py refresh 直接吃這個格式
+  KC.refresh = async (nos, J = { done: 0, total: 0, errors: [] }) => {
+    J.total = nos.length; const out = {};
+    const one = async (no) => {
+      try {
+        const g = await getJSON(`https://goods-detail.musinsa.com/api2/goods/${no}`);
+        const d = g.data || {}; const p = d.goodsPrice || {};
+        const gp = await KC.globalPrice(no).catch(() => null);
+        out[no] = [p.finalPrice ?? p.salePrice ?? null, p.normalPrice ?? null, d.isOutOfStock ? 1 : 0,
+          gp && gp.available ? gp.twd : null, gp && gp.available ? gp.twdNormal : null, gp ? (gp.available ? 'SALE' : String(gp.status)) : 'error'];
+      } catch (e) { J.errors.push([no, String(e)]); }
+      J.done++;
+    };
+    for (let i = 0; i < nos.length; i += 3) await Promise.all(nos.slice(i, i + 3).map(one));
+    return out;
+  };
+
   // draft_items.py expand() 的陣列格式；nos 省略時匯出全部
   KC.exportTrim = (nos) => {
     const out = {};

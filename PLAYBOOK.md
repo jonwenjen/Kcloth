@@ -14,7 +14,7 @@
 
 1. 確認 repo：`/home/user/Kcloth`、`/home/claude/kcloth` 或工作目錄下任何 `Kcloth` clone。沒有就 `add_repo(jonwenjen, Kcloth, push)` 後照工具指示 clone。`git checkout main && git pull --ff-only`。
 2. `MONTH` = 台灣時間（UTC+8）的 `YYYY-MM`。若 `data/months/MONTH.json` 已存在，表示本月跑過：沿用並更新它，不要另開。
-   - **複查模式**：若它的 `run.date` 在 14 天內（例如排程在同月重跑），不要重抓候選池、不要改寫選品內容（重抓會撞評論 API 封鎖，也可能覆蓋 Robin 互動工作階段剛做的調整）。只做：步驟 1、3、4、5（檔期是否已公告）、價格／庫存／Global 可買狀態複查、處理上次 `self_review.todo`；run-log 記「複查」。push 前一定先 `git fetch` 確認沒有別的工作階段剛推過。
+   - **複查模式**：若它已是完整月報（`run.mode = full`），或 `run.date` 在 14 天內（例如排程在同月重跑），不要重抓候選池、不要改寫選品內容（重抓會撞評論 API 封鎖，也可能覆蓋 Robin 互動工作階段剛做的調整）。只做：步驟 1、3、4、5（檔期是否已公告）、價格／庫存／Global 可買狀態複查（瀏覽器 `KC.job('refresh', J => KC.refresh(nos, J))` → 存成 `data/raw/MONTH-refresh-MMDD.json` → `python3 scripts/kcloth.py refresh MONTH <檔案>`）、處理上次 `self_review.todo`；run-log 記「複查」。push 前一定先 `git fetch` 確認沒有別的工作階段剛推過。
 3. 讀：`config/*.json`、`docs/run-log.md` 最後一筆、`data/latest.json`（上月結果）、`data/orders.json`、`data/wishlist.json`。
 4. 建工作清單（TaskCreate），每完成一步就打勾。
 

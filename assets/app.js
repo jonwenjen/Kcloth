@@ -156,7 +156,7 @@
     const fx = m.fx?.twd_per_krw;
     const title = hasMonth() ? `${m.month.replace('-', ' 年 ')} 月選物` : '每月選物準備中';
     const lead = hasMonth()
-      ? `${esc(m.run?.date || '')} 分析完成${m.run?.mode === 'partial' ? '（部分更新：' + esc(m.run?.notes || '選品沿用上月') + '）' : ''}。依身形、膚色與膠囊衣櫥挑選，排除縮水、起毛球、領口鬆垮與貼身顯肚的單品。`
+      ? `${esc(m.run?.date || '')} 分析完成${m.run?.mode === 'partial' ? '（部分更新：' + esc(m.run?.notes || '選品沿用上月') + '）' : ''}${m.run?.refresh ? `；${esc(m.run.refresh.date)} 已複查價格與庫存（${(m.refresh?.changes || []).length} 件價格變動、${(m.refresh?.removed || []).length} 件缺貨移除）` : ''}。依身形、膚色與膠囊衣櫥挑選，排除縮水、起毛球、領口鬆垮與貼身顯肚的單品。`
       : esc(m.message || '首次每月分析執行中，完成後這裡會出現本月選品。已購紀錄、清單與衣櫥分析現在就能用。');
     $('#hero').innerHTML = `
       <div class="eyebrow">KCLOTH · Robin's Korean capsule</div>
@@ -534,7 +534,7 @@
           <li>Global 比韓國站貴 ${R.premium.warn_pct}% 以上標紅</li>
         </ul></div>
         <div class="card pad"><h3 style="margin:0 0 8px;font-size:15px">本次執行</h3>
-          <dl class="facts"><dt>日期</dt><dd>${esc(m.run?.date || '—')}</dd><dt>模型</dt><dd>${esc(m.run?.model || '—')}</dd><dt>模式</dt><dd>${m.run?.mode === 'partial' ? '部分更新' : m.run ? '完整' : '—'}</dd><dt>規則版本</dt><dd>${esc(m.rules_version || R.version)}</dd></dl>
+          <dl class="facts"><dt>日期</dt><dd>${esc(m.run?.date || '—')}</dd><dt>模型</dt><dd>${esc(m.run?.model || '—')}</dd><dt>模式</dt><dd>${m.run?.mode === 'partial' ? '部分更新' : m.run ? '完整' : '—'}${m.run?.refresh ? `＋${esc(m.run.refresh.date)} 價格複查` : ''}</dd><dt>規則版本</dt><dd>${esc(m.rules_version || R.version)}</dd></dl>
           ${(sr.changes || []).length ? `<h3 style="margin:12px 0 6px;font-size:15px">方法改進</h3><ul class="rules">${sr.changes.map((c) => `<li>${esc(c)}</li>`).join('')}</ul>` : ''}
           ${(sr.todo || []).length ? `<h3 style="margin:12px 0 6px;font-size:15px">下次要做</h3><ul class="rules">${sr.todo.map((c) => `<li>${esc(c)}</li>`).join('')}</ul>` : ''}
         </div>

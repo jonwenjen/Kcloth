@@ -1,5 +1,5 @@
 {
-  "version": "2026-10-25.4",
+  "version": "2026-11-30.1",
   "about": "每月分析規則。2026-10-25 Robin 指示：選品以評分為主、件數不限（≤100）；條件不符不再直接剔除，改成分級提醒並寫出程度，只有第 3 級「嚴重」才剔除。scripts/kcloth.py 依 severity 計算提醒與排序。規則改動要寫進 docs/run-log.md。",
   "selection": {
     "max_items": 100,

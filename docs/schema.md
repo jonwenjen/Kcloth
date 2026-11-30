@@ -86,7 +86,7 @@
 - `slot`：`config/rules.json` 的 `capsule_slots[].id`
 - `role`：inner（內搭）／single（單穿）／outer（外搭）／bottom（下身）
 - `tone`：dark／mid／light
-- `fit.shoulder_type`：drop-structured／set-in／raglan（raglan 禁用）
+- `fit.shoulder_type`：drop-structured／set-in／raglan（raglan 警告）／unknown（尺寸表沒有肩寬、照片未確認：注意級提醒，看照片後改成正確值）
 - `fit.hem`：open／shirt-tail／ribbed（上衣 ribbed 禁用）
 - `fit.leg`：semi-wide／wide／straight／tapered／slim（slim、skinny 禁用）
 - `fit.tuck`：one-tuck／two-tuck／flat
