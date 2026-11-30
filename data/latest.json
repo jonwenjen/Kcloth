@@ -71,7 +71,7 @@
   },
   {
    "name": "年末／1 月冬季清倉（推估）",
-   "store": "both",
+   "store": "global",
    "start": "2026-12-15",
    "end": "2027-01-15",
    "status": "expected",
@@ -14850,7 +14850,7 @@
    "SUARE 針織系列 Global 價比韓國站貴 50–90%（Monster Sale 期間韓國站折扣更深）：12 月月報確認是否回到正常溢價。"
   ]
  },
- "built_at": "2026-11-30T18:40:25",
+ "built_at": "2026-11-30T18:45:59",
  "rules_version": "2026-11-30.1",
  "refresh": {
   "date": "2026-11-30",
