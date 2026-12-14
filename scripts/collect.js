@@ -18,7 +18,7 @@
  */
 (() => {
   const KC = (window.KC = window.KC || {});
-  KC.version = '2026-11-15.1';
+  KC.version = '2026-12-15.1';
 
   const MEASURE = {
     '총장': 'length', '어깨너비': 'shoulder', '가슴단면': 'chest', '소매길이': 'sleeve',
@@ -246,7 +246,7 @@
       }
     }
     const nameAll = low(`${d.goodsNm} ${d.goodsNmEng}`);
-    if (/래글런|라글란|raglan/.test(nameAll)) reasons.push('連肩袖 Raglan');
+    if (/래글런|레글런|라글란|래글란|raglan/.test(nameAll)) reasons.push('連肩袖 Raglan');
     if (cat === 'pants' && /슬림|스키니|slim|skinny/.test(nameAll)) reasons.push('Slim／Skinny 褲型');
     if (cat === 'pants' && /테이퍼드|tapered/.test(nameAll)) warn.push('錐形褲：確認不是小腿收緊的 Slim Tapered');
     const HC = C.fit?.hem_cinch;
@@ -349,21 +349,30 @@
   // 結構化商品列表（api.musinsa.com plp，2026-10 實測；global.musinsa.com 分頁也可跨域呼叫）
   // q: { keyword } 或 { brand }，可加 category（001 上衣、002 外套、003 褲子）
   // opts: { pages=1, size=60, minReviews=0, maxKrw=Infinity, male=true }
+  // 2026-12-15：v1 端點改成永遠回 0 筆，改用 v2。v2 第 2 頁起必須用上一頁回傳的 pagination.nextPageUrl（帶 hmacId），
+  // 自己組 page=2 會回 DISPLAY_000_0004「잘못된 접근입니다」。品牌列表的 category 參數會被忽略 → 用 displayCategoryDepth1Code 在本地過濾。
+  // 上衣在 v2 的大分類是 001（上衣）、002（外套）、003（褲子），與 v1 相同。
   KC.list = async (q, opts = {}) => {
     const o = { pages: 1, size: 60, minReviews: 0, maxKrw: Infinity, male: true, sort: 'POPULAR', ...opts };
     const out = [];
-    for (let p = 1; p <= o.pages; p++) {
-      const sp = new URLSearchParams({ gf: 'M', sortCode: o.sort, page: String(p), size: String(o.size), caller: q.brand ? 'BRAND' : 'SEARCH' });
-      for (const k of ['keyword', 'brand', 'category']) if (q[k]) sp.set(k, q[k]);
-      const j = await getJSON(`https://api.musinsa.com/api2/dp/v1/plp/goods?${sp}`);
+    const sp = new URLSearchParams({ gf: 'M', sortCode: o.sort, page: '1', size: String(o.size), caller: q.brand ? 'BRAND' : 'SEARCH' });
+    for (const k of ['keyword', 'brand', 'category']) if (q[k]) sp.set(k, q[k]);
+    let url = `https://api.musinsa.com/api2/dp/v2/plp/goods?${sp}`;
+    for (let p = 1; p <= o.pages && url; p++) {
+      const j = await getJSON(url);
+      // 2026-12：v1 改版時默默回 0 筆，整個候選池變空卻沒報錯 → API 回 FAIL 一律丟錯
+      if (j.meta && j.meta.result && j.meta.result !== 'SUCCESS') throw new Error(`KC.list ${j.meta.errorCode || ''} ${j.meta.message || ''}`);
       for (const x of j.data?.list || []) {
         if (x.isAd) continue;
+        if (q.category && x.displayCategoryDepth1Code && x.displayCategoryDepth1Code !== q.category) continue;
         if (o.male && x.displayGenderText && !/남성|공용|남녀/.test(x.displayGenderText)) continue;
         if (x.isSoldOut || (x.reviewCount || 0) < o.minReviews || x.price > o.maxKrw) continue;
+        // v2 的 reviewScore 是 0–100（98 ＝ 4.9 星）；統一換成 5 分制
+        const sc = x.reviewScore == null ? null : (x.reviewScore > 5 ? Math.round(x.reviewScore / 2) / 10 : x.reviewScore);
         out.push({ no: x.goodsNo, brand: x.brand, brandName: x.brandName, name: x.goodsName, krw: x.price, normal: x.normalPrice,
-                   rate: x.saleRate, n: x.reviewCount, score: x.reviewScore, img: x.thumbnail });
+                   rate: x.saleRate, n: x.reviewCount, score: sc, img: x.thumbnail, cat1: x.displayCategoryDepth1Code || null });
       }
-      if (!j.data?.pagination?.hasNext) break;
+      url = j.data?.pagination?.hasNext ? j.data.pagination.nextPageUrl : null;
     }
     const seen = new Set();
     return out.filter((x) => (seen.has(x.no) ? false : seen.add(x.no)));
@@ -422,7 +431,7 @@
   // 品名旗標（draft_items.py 讀 raglan／slim／tapered／2way）
   const nameFlags = (txt, cat) => {
     const n = low(txt); const f = [];
-    if (/래글런|라글란|raglan/.test(n)) f.push('raglan');
+    if (/래글런|레글런|라글란|래글란|raglan/.test(n)) f.push('raglan');
     if (cat === 'pants' && /슬림|스키니|slim|skinny/.test(n)) f.push('slim');
     if (cat === 'pants' && /테이퍼드|tapered/.test(n)) f.push('tapered');
     if (/투웨이|2way|2-way|two-way|two way|양방향|쓰리웨이/.test(n)) f.push('2way');
@@ -462,6 +471,39 @@
     };
     for (let i = 0; i < nos.length; i += 3) await Promise.all(nos.slice(i, i + 3).map(one));
     return out;
+  };
+
+  // 2026-12：轉錄量是瓶頸（exportTrim 每件約 1.1KB；多色款的尺寸表會重複 5 次、褲子 13 個腰圍）。
+  // slim 只留 Robin 會穿的尺寸（上衣 M／L／XL 與日系 1–3、95–105；褲子 31–35）、同一色只留一組、分布取前 4 名，約 0.45KB／件。
+  const KEEP_TOP = ['M', 'L', 'XL', '1', '2', '3', '95', '100', '105', 'L(100)', 'M(95)', 'XL(105)', '46', '48', '50'];   // 46–50：歐規（LMOOD 等）
+  const KEEP_PANTS = ['31', '32', '33', '34', '35', 'M', 'L', 'XL', '2', '3'];
+  const top4 = (d) => Object.fromEntries(Object.entries(d || {}).sort((a, b) => b[1] - a[1]).slice(0, 4));
+  KC.slimChart = (chart, cat) => {
+    const keep = cat === 'pants' ? KEEP_PANTS : KEEP_TOP;
+    const out = {}; let color = null;
+    for (const [k0, v] of Object.entries(chart)) {
+      // 「BLACK - M」「블랙_M」→ 只留第一個顏色；「LARGE」「X-LARGE」→ L／XL
+      const m = String(k0).match(/^(.*?)\s*-\s*(\S+)$/) || String(k0).match(/^(.+?)_(\S+)$/);
+      if (m && /^(XS|S|M|L|XL|2XL|XXL|\d{1,3}(\(.*\))?|[SMLX]+\(.*\))$/i.test(m[2])) { color ??= m[1].trim(); if (m[1].trim() !== color) continue; }
+      const WORD = { SMALL: 'S', MEDIUM: 'M', LARGE: 'L', 'X-LARGE': 'XL', XLARGE: 'XL' };
+      const k0n = WORD[String(k0).toUpperCase().trim()] || k0;
+      const k = (m && k0n === k0 ? m[2] : String(k0n)).replace(/\s/g, '');
+      const base = k.toUpperCase().replace(/\(.*\)/, '');
+      const inner = (k.match(/\(([^)]+)\)/) || [])[1];
+      if (keep.includes(k.toUpperCase()) || keep.includes(base) || (inner && keep.includes(inner.toUpperCase()))) out[k] = v;
+    }
+    return Object.keys(out).length ? out : chart;
+  };
+  KC.exportSlim = (nos) => {
+    const full = KC.exportTrim(nos);
+    for (const a of Object.values(full)) {
+      a[15] = KC.slimChart(a[15], a[0]);
+      a[12] = (a[12] || '').replace(/\(색상 또는 품번에.*$|\(본 표시는.*$/, '').slice(0, 70);
+      a[13] = (a[13] || '').split(/[ (/,]/)[0].slice(0, 12);
+      if (a[6]) a[6] = a[6].replace('/images/goods_img/', '~').replace(/_big\.jpg$/, '');   // draft_items.expand 還原
+      if (Array.isArray(a[16])) { a[16][3] = top4(a[16][3]); a[16][5] = top4(a[16][5]); }
+    }
+    return full;
   };
 
   // draft_items.py expand() 的陣列格式；nos 省略時匯出全部

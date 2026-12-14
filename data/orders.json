@@ -1,5 +1,5 @@
 {
- "updated": "2026-11-15",
+ "updated": "2026-12-15",
  "source": "Gmail：MUSINSA Global 訂單確認、出貨通知（11/02–11/05）、退款確認（11/03）",
  "note": "2026-10 月報已補 goodsNo、成分與實測尺寸並重新核對 audit。",
  "orders": [
@@ -188,9 +188,9 @@
      "fabric": null,
      "status": "shipped",
      "audit": {
-      "verdict": "return",
-      "note": "M 號實測肩 52、胸 59、衣長 69.5 其實符合尺寸規則；問題在 Supima 薄軟面料（規則點名）。還能退就退；已出貨就只當開襟襯衫或夾克裡的內搭，不要單穿。",
-      "checked": "2026-10 月報：已核對實測尺寸表＋評論（Global 英譯評論）"
+      "verdict": "tip",
+      "note": "出貨已約 6 週、Gmail 沒有退貨或退款紀錄，Global 退貨期（到貨 7 天）應已過，改為「留著用」：白色只當最內層露領口白邊、黑色只穿在敞開襯衫或西裝裡，不單穿。",
+      "checked": "2026-10 月報：已核對實測尺寸表＋評論（Global 英譯評論）｜2026-12-15 依退貨期更新"
      },
      "chart": {
       "shoulder": 52,
@@ -247,9 +247,9 @@
      "fabric": "美麗諾羊毛 100%",
      "status": "shipped",
      "audit": {
-      "verdict": "return",
-      "note": "2(L) 實測下擺 44cm 比胸寬 57 小 13cm＝羅紋收口（本月新增的客觀判定），加上細針織＋象牙白單穿三項踩雷。能退就退；留下只當夾克裡的中間層。",
-      "checked": "2026-10 月報：已核對實測尺寸表＋評論（Global 英譯評論）"
+      "verdict": "tip",
+      "note": "出貨已約 6 週、Gmail 沒有退貨或退款紀錄，Global 退貨期（到貨 7 天）應已過，改為「留著用」：下擺收口，只當西裝或開襟衫裡的中間層，下擺不外露。",
+      "checked": "2026-10 月報：已核對實測尺寸表＋評論（Global 英譯評論）｜2026-12-15 依退貨期更新"
      },
      "chart": {
       "shoulder": 50,
@@ -365,9 +365,9 @@
      "fabric": "棉 100%（Supima）",
      "status": "shipped",
      "audit": {
-      "verdict": "return",
-      "note": "L 實測下擺 46cm 比胸寬 58 小 12cm＝羅紋收口，會上捲卡在肚臍上方（客觀判定確認上月推測）。建議退，改買本月的 MUSINSA STANDARD 長袖 Piqué Polo（直筒下擺、L 剛好）。",
-      "checked": "2026-10 月報：已核對實測尺寸表＋評論（Global 英譯評論）"
+      "verdict": "tip",
+      "note": "出貨已約 6 週、Gmail 沒有退貨或退款紀錄，Global 退貨期（到貨 7 天）應已過，改為「留著用」：下擺羅紋收口，只當西裝或開襟衫裡的內層；單穿改用長袖 Piqué Polo。",
+      "checked": "2026-10 月報：已核對實測尺寸表＋評論（Global 英譯評論）｜2026-12-15 依退貨期更新"
      },
      "chart": {
       "shoulder": 49,

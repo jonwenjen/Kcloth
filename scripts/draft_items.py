@@ -305,6 +305,9 @@ def draft(raw, fx):
                 size_note = f"版型{'偏大' if any('多' in x for x in Lc[5]) else '偏小'}：L（{Lc[1]}）" + "、".join(Lc[5]) + f"，所以選 {pick}（不是因為腰圍）"
             else:
                 size_note = f"這款沒有 L 對應尺寸，依尺寸表選 {pick}"
+        elif cat != "pants" and norm_size_label(pick).upper() not in L_LABELS and (agree or review_switched):
+            # 2026-12：尺寸表與同身形多數一致（或已改採評論）卻沒寫原因，build 會 WARN「推薦 M 需說明」
+            size_note = f"選 {pick} 而不是 L：同身形 {bdist.get(top_b, 0)}/{bn} 人選 {top_b}，品牌版型偏{'大' if pick in ('M', 'S', '1', '95') else '小'}（以實測肩胸為準，不是因為腰圍）"
         tend_raw = body.get("tendency") or {}
         tend = "偏大" if tend_raw.get("big", 0) > max(1, tend_raw.get("small", 0)) else ("偏小" if tend_raw.get("small", 0) > max(1, tend_raw.get("big", 0)) else "正常")
 
@@ -317,6 +320,8 @@ def draft(raw, fx):
             f_s = min(f_s, 3.5 if mxd <= 6 else 3)
         fit = {"shoulder_type": "drop-structured" if cat != "pants" else None, "hem": None, "zip": None, "two_way_zip": None, "leg": None, "tuck": None}
         fit_notes = []
+        if re.search(r"래글런|레글런|라글란|래글란|raglan", low) and "raglan" not in flags:   # 2026-12：레글런 拼法漏抓
+            flags = flags + ["raglan"]
         if "raglan" in flags:
             fit["shoulder_type"] = "raglan"; f_s -= 1; fit_notes.append("連肩袖（品名標示）")
         elif cat in ("tee", "knit", "outer") and best and "shoulder" not in best[2] and "chest" in best[2]:
@@ -348,6 +353,8 @@ def draft(raw, fx):
             k_s += 0.5
         if p.get("src") == "pbrand":
             k_s += 0.5
+        if (p.get("n") or 0) < 100:   # 2026-12：評論不到 100 則，滿意度 5.0 不足以證明品管 → 車工最多 4
+            k_s = min(k_s, 4)
         k_s = r05(k_s)
         neg = sr.get("neg") or {}
         npct = neg.get("pct") or 0
@@ -355,6 +362,8 @@ def draft(raw, fx):
         care_txt = (p.get("care") or "")
         if re.search(r"드라이|dry", care_txt.lower()):
             c_s -= 0.5
+        if (sr.get("fetched") or 0) < 100:   # 2026-12：抓到不到 100 則評論時 0% 負評不代表耐洗 → 保養最多 4
+            c_s = min(c_s, 4)
         c_s = r05(c_s)
         mat = p.get("mat") or {}
         fn = {"tee": 4, "shirt": 4, "pants": 4, "knit": 3.5, "outer": 4}[cat]
@@ -381,7 +390,7 @@ def draft(raw, fx):
                  "krw": p.get("krw"), "krw_normal": p.get("normal"), "global_available": bool(gp.get("available"))}
         it = {
             "id": None, "goodsNo": int(no), "is_new": True, "cat": cat, "slot": slot, "role": role,
-            "brand": p.get("brandName") or p.get("brand"), "name": name, "name_en": p.get("en") or "",
+            "brand": p.get("brandName") or p.get("brand"), "brand_id": p.get("brand"), "name": name, "name_en": p.get("en") or "",
             "color": zh_color, "hex": hx, "tone": tone, "img": p.get("img"),
             "urls": {"global": f"https://global.musinsa.com/tw/products/{no}", "kr": f"https://www.musinsa.com/products/{no}", "reviews": f"https://www.musinsa.com/review/goods/{no}"},
             "price": price, "budget_reason": None,
@@ -403,6 +412,17 @@ def draft(raw, fx):
     return items
 
 
+def unslim_img(img):
+    """KC.exportSlim 把「/images/goods_img/…_big.jpg」縮成「~…」；這裡還原成完整網址。"""
+    if not img:
+        return None
+    if img.startswith("~"):
+        img = "/images/goods_img/" + img[1:]
+    if not img.endswith(".jpg") and not img.endswith(".png"):
+        img += "_big.jpg"
+    return "https://image.msscdn.net" + img
+
+
 def expand(a):
     """瀏覽器 exportTrim() 的精簡陣列格式 → dict。"""
     if isinstance(a, dict):
@@ -414,7 +434,7 @@ def expand(a):
         "neg": {"pct": s[6], "body_pct": s[7], "by": s[8]}, "clingy": {"pct": s[9]}, "thin": {"pct": s[10]},
         "warn": s[11], "ex": s[12]}
     return {"cat": cat, "slot": slot, "src": src, "brand": brand, "brandName": brandName, "name": name,
-            "img": ("https://image.msscdn.net" + img) if img else None, "krw": krw, "normal": normal, "rating": rating, "n": n,
+            "img": unslim_img(img), "krw": krw, "normal": normal, "rating": rating, "n": n,
             "mat": {k2: v for k2, v in (("두께", mt.get("t")), ("신축성", mt.get("s")), ("비침", mt.get("b"))) if v},
             "fabric": fabric, "origin": origin, "care": "드라이클리닝" if dry else "", "chart": chart, "sr": sr,
             "gp": {"available": bool(g), "twd": g[0], "twdNormal": g[1]} if g else {"available": False}}

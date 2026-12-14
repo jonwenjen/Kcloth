@@ -1,5 +1,5 @@
 {
-  "version": "2026-11-30.1",
+  "version": "2026-12-15.1",
   "about": "每月分析規則。2026-10-25 Robin 指示：選品以評分為主、件數不限（≤100）；條件不符不再直接剔除，改成分級提醒並寫出程度，只有第 3 級「嚴重」才剔除。scripts/kcloth.py 依 severity 計算提醒與排序。規則改動要寫進 docs/run-log.md。",
   "selection": {
     "max_items": 100,
@@ -18,7 +18,8 @@
         "penalty": null
       }
     },
-    "about": "每條提醒都要寫出程度（幾 %、幾人反應、超出幾 cm／幾 %）。第 3 級才移到 excluded。"
+    "about": "每條提醒都要寫出程度（幾 %、幾人反應、超出幾 cm／幾 %）。第 3 級才移到 excluded。",
+    "min_per_slot": 3
   },
   "severity": {
     "review_negative": {
@@ -587,7 +588,7 @@
     },
     "range_policy": "超出範圍依 severity.fit_range 分級提醒（寫出超出幾 cm），不直接剔除；> 8cm 才算嚴重。",
     "bans": {
-      "raglan": "連肩袖（래글런/라글란/Raglan）一律剔除：肩線沒支撐，會貼合 44cm 窄肩並凸顯腰圍",
+      "raglan": "連肩袖（래글런/레글런/라글란/Raglan）一律剔除：肩線沒支撐，會貼合 44cm 窄肩並凸顯腰圍",
       "ribbed_hem": "上衣下擺緊羅紋收口（밑단 시보리/립）剔除：會上捲卡在肚臍上方",
       "thin_soft": "上衣薄軟貼身面料（薄 Supima 針織、莫代爾、細針織、얇음/비침）剔除：貼合胸腹起伏",
       "slim_tapered": "褲子 슬림/스키니/Slim Tapered 剔除：小腿收太緊會頭重腳輕",

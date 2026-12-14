@@ -20,6 +20,11 @@
   校正：MUSINSA STANDARD 重磅長袖 T（1864004）韓文 600 則負評 0.8%、英文 422 則 0.7%，結果一致。
 - 結構化搜尋用 `KC.list`（`api.musinsa.com/api2/dp/v1/plp/goods`），直接拿到品名、價格、評論數，比解析搜尋頁 HTML 好用。
 
+## 2026-12 變更
+
+- plp 列表 API 改版成 v2（見下表）；`KC.list` 已改寫，回傳多了 `cat1`（大分類）且 `score` 換算成 5 分制。
+- `goods-detail` 不帶 cookie（`credentials:'include'`）時會回 403 HTML；`KC.*` 內部都有帶，自己測試時記得加。
+
 ## 2026-11 新增的抓取器函式
 
 - `KC.chartOnly(no)`：商品資料＋實測尺寸，不抓評論（預篩用，450 件約 25 秒、3 併發沒被擋）。
@@ -39,7 +44,7 @@
 | 評論 | `https://goods.musinsa.com/api2/review/v1/view/list?page={p}&pageSize=20&goodsNo={no}&sort=new&myFilter=false&hasPhoto=false&isExperience=false` | **pageSize 上限 20**。每則有 `grade`、`content`、`goodsOption`（購買尺寸）、`userProfileInfo.userHeight / userWeight`。評論會合併同款不同色（similarNo）。30 頁約 2 秒 |
 | 搜尋 | `https://www.musinsa.com/search/goods?keyword={kw}&gf=M` | 伺服器端渲染；用正則抓 `products/(\d+)`，一頁約 60 個商品編號 |
 | 品牌頁 | `https://www.musinsa.com/brand/{brandId}?gf=M` | 同上；brandId 例如 `musinsastandard`、`drawfit` |
-| 結構化列表 | `https://api.musinsa.com/api2/dp/v1/plp/goods?gf=M&keyword={kw}&sortCode=POPULAR&page=1&size=60&caller=SEARCH` | 也可用 `brand={id}&caller=BRAND`、`category=001/002/003`；回傳 goodsNo、goodsName、price、reviewCount、displayGenderText、isSoldOut |
+| 結構化列表 | `https://api.musinsa.com/api2/dp/v2/plp/goods?gf=M&keyword={kw}&sortCode=POPULAR&page=1&size=60&caller=SEARCH` | **2026-12 起 v1 永遠回 0 筆，改用 v2**。第 2 頁起必須用回傳的 `pagination.nextPageUrl`（帶 `hmacId`），自己改 page 會回 `DISPLAY_000_0004`。品牌列表（`brand={id}&caller=BRAND`）忽略 `category`，用 `displayCategoryDepth1Code` 過濾（001 上衣、002 外套、003 褲子）。`reviewScore` 是 0–100（98＝4.9 星）。一律帶 `credentials:'include'` |
 
 ## Global 台灣站（分頁要停在 `https://global.musinsa.com/...`）
 

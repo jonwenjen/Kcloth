@@ -76,7 +76,7 @@ WebSearch 4–6 次（本季與下季的韓系男裝、MUSINSA 趨勢報告、�
 ## 步驟 8　選品：搜尋 → 排雷 → 專家評分（目標 1、6、7、12、14）
 
 **8a 候選池**（80–150 件）：先跑 `python3 scripts/kcloth.py wardrobe` 看哪幾格缺最多，優先補缺；在 global.musinsa.com（或 www）分頁執行 bundle 後（大量抓取用背景佇列，見 docs/endpoints.md「先看這裡」）：
-- `KC.list({keyword}, {minReviews, maxKrw})`：結構化列表，優先用
+- `KC.list({keyword}, {minReviews, maxKrw})`：結構化列表，優先用（2026-12 起走 v2 端點；回傳 0 筆時先確認端點沒改版，見 docs/endpoints.md）
 - `KC.search(關鍵字)`：下方關鍵字庫每格 1–3 組
 - `KC.brand(brandId)`：20 大品牌各取前 30–60
 - 上月入選、清單內、已購同款的後續款也放進來重新檢查（價格與庫存會變）
@@ -107,7 +107,8 @@ WebSearch 4–6 次（本季與下季的韓系男裝、MUSINSA 趨勢報告、�
 - 褲子：前襠 30–32、單打褶優先、後腰鬆緊加分、大腿 34–35、褲腳 21–23、褲長 100–102（Short）；禁 Slim／Skinny。
 - 顏色：單穿上衣用炭灰／深霧藍／深鼠尾草綠；外搭亮色用冰川藍／霧灰藍／淺卡其灰／燕麥；避免單穿純白／象牙白。
 
-**8d 專家評分**（每件）：先在瀏覽器執行 `KC.exportTrim(nos)`（精簡陣列格式），分批轉錄成 `data/raw/MONTH.json`（一批約 30 件；`_fx` 寫匯率、`_orders` 放已購單品稽核資料）並 commit，跑 `python3 scripts/draft_items.py data/raw/MONTH.json` 產生可重現的五項分數與尺寸草稿，再由 Claude 檢查、改寫前 20 名的評語。五位專家各給 1–5 星並各寫一句（`experts`）：
+**8d 專家評分**（每件）：先在瀏覽器執行 `KC.exportTrim(nos)`（精簡陣列格式），分批轉錄成 `data/raw/MONTH.json`（一批約 30 件；`_fx` 寫匯率、`_orders` 放已購單品稽核資料）並 commit，跑 `python3 scripts/draft_items.py data/raw/MONTH.json` 產生可重現的五項分數與尺寸草稿，再由 Claude 檢查、改寫前 20 名的評語。
+   **2026-12 起**：先寫月報骨架（run、fx、coupons、sales、trends、brands），再跑 `python3 scripts/assemble.py MONTH`：自動產生 items（依 rank 取前 100、編 id）、第 3 級提醒移到 excluded、carryover 去留，並沿用上月的中文品名、配色、照片確認過的肩線與搭配。人工判斷（中文品名、評語、搭配、看照片改的版型、`drop` 剔除理由）一律寫在 `data/raw/MONTH-notes.json`（以 goodsNo 為 key），改完重跑 assemble 就能重現。五位專家各給 1–5 星並各寫一句（`experts`）：
 材質（面料紡織）、版型（打版，以 Robin 身形）、車工（品管）、保養（縮水／起毛球／領口實際評論）、機能（高雄氣候、彈性、場合）。
 再給 `overall`（1–5）、`comment`（綜合評語，2–3 句）、`styling`（搭配建議，引用顏色公式與已購／清單單品）。
 
